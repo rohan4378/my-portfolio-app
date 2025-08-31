@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Personal Profile</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-8 flex justify-center min-h-screen">
+    <div id="app" class="bg-white rounded-xl shadow-lg p-6 md:p-10 w-full max-w-4xl">
+        <header class="text-center mb-10">
+            <h1 id="profile-name" class="text-3xl font-bold text-gray-900 mb-2"></h1>
+            <p id="profile-email" class="text-lg text-gray-600"></p>
+            <div id="profile-links" class="mt-4 flex justify-center space-x-4"></div>
+        </header>
+
+        <!-- Search Bar Section -->
+        <div class="mb-8">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4">Search</h2>
+            <div class="flex items-center space-x-4">
+                <input type="text" id="searchInput" placeholder="Search for projects, skills, etc..." class="flex-grow p-3 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button id="searchButton" class="bg-blue-600 text-white font-semibold py-3 px-6 rounded-lg shadow-md hover:bg-blue-700 transition duration-300">Search</button>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Skills Section -->
+            <div>
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Skills</h2>
+                <div id="skills-list" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Projects Section -->
+            <div>
+                <h2 class="text-2xl font-semibold text-gray-800 mb-4">Projects</h2>
+                <div id="projects-list" class="space-y-4"></div>
+            </div>
+        </div>
+
+        <!-- Search Results Section (Initially hidden) -->
+        <div id="searchResults" class="mt-10 hidden">
+            <h2 class="text-2xl font-semibold text-gray-800 mb-4">Search Results</h2>
+            <div id="search-results-content" class="space-y-4"></div>
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const API_URL = "http://127.0.0.1:5000"; // Update with your hosted URL in production
+
+            const profileName = document.getElementById('profile-name');
+            const profileEmail = document.getElementById('profile-email');
+            const profileLinks = document.getElementById('profile-links');
+            const skillsList = document.getElementById('skills-list');
+            const projectsList = document.getElementById('projects-list');
+            const searchInput = document.getElementById('searchInput');
+            const searchButton = document.getElementById('searchButton');
+            const searchResultsSection = document.getElementById('searchResults');
+            const searchResultsContent = document.getElementById('search-results-content');
+
+            // Function to render profile data
+            const renderProfile = (profile) => {
+                profileName.textContent = profile.name;
+                profileEmail.textContent = profile.email;
+
+                // Render links
+                profileLinks.innerHTML = '';
+                for (const [key, url] of Object.entries(profile.links)) {
+                    if (url) {
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.target = '_blank';
+                        link.textContent = key.charAt(0).toUpperCase() + key.slice(1);
+                        link.className = "text-blue-600 hover:underline transition duration-300";
+                        profileLinks.appendChild(link);
+                    }
+                }
+
+                // Render skills
+                skillsList.innerHTML = '';
+                profile.skills.forEach(skill => {
+                    const span = document.createElement('span');
+                    span.textContent = skill;
+                    span.className = "bg-gray-200 text-gray-800 text-sm font-medium px-3 py-1 rounded-full";
+                    skillsList.appendChild(span);
+                });
+
+                // Render projects
+                renderProjects(profile.projects);
+            };
+
+            // Function to render a list of projects
+            const renderProjects = (projects) => {
+                projectsList.innerHTML = '';
+                projects.forEach(project => {
+                    const projectCard = document.createElement('div');
+                    projectCard.className = "bg-gray-50 rounded-lg p-4 shadow-sm border border-gray-200";
+
+                    const title = document.createElement('h3');
+                    title.textContent = project.title;
+                    title.className = "font-semibold text-gray-800 text-lg mb-1";
+
+                    const description = document.createElement('p');
+                    description.textContent = project.description;
+                    description.className = "text-gray-600 text-sm mb-2";
+
+                    const links = document.createElement('div');
+                    links.className = "flex space-x-2";
+                    for (const [key, url] of Object.entries(project.links)) {
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.target = "_blank";
+                        link.textContent = key.charAt(0).toUpperCase() + key.slice(1);
+                        link.className = "text-blue-500 hover:underline text-sm";
+                        links.appendChild(link);
+                    }
+
+                    projectCard.appendChild(title);
+                    projectCard.appendChild(description);
+                    projectCard.appendChild(links);
+                    projectsList.appendChild(projectCard);
+                });
+            };
+
+            // Fetch initial profile data on page load
+            const fetchProfile = async () => {
+                try {
+                    const response = await fetch(`${API_URL}/profile`);
+                    if (!response.ok) {
+                        throw new Error("Failed to fetch profile data");
+                    }
+                    const data = await response.json();
+                    renderProfile(data);
+                } catch (error) {
+                    console.error("Error fetching profile:", error);
+                    alert("Could not load profile. Make sure the backend is running.");
+                }
+            };
+
+            // Handle search
+            searchButton.addEventListener('click', async () => {
+                const query = searchInput.value;
+                if (!query) {
+                    searchResultsSection.classList.add('hidden');
+                    // If search box is empty, show all projects again
+                    const projectsResponse = await fetch(`${API_URL}/projects`);
+                    const projectsData = await projectsResponse.json();
+                    renderProjects(projectsData);
+                    return;
+                }
+
+                try {
+                    const response = await fetch(`${API_URL}/search?q=${encodeURIComponent(query)}`);
+                    if (!response.ok) {
+                        throw new Error("Search failed");
+                    }
+                    const results = await response.json();
+
+                    searchResultsContent.innerHTML = '';
+                    searchResultsSection.classList.remove('hidden');
+
+                    const renderSection = (title, items, keyFn, linkFn) => {
+                        if (items.length > 0) {
+                            const sectionTitle = document.createElement('h3');
+                            sectionTitle.textContent = title;
+                            sectionTitle.className = "text-lg font-semibold mt-4 mb-2 text-gray-700";
+                            searchResultsContent.appendChild(sectionTitle);
+
+                            items.forEach(item => {
+                                const itemDiv = document.createElement('div');
+                                itemDiv.className = "bg-white p-3 rounded-lg shadow-sm border border-gray-200";
+                                itemDiv.innerHTML = `<p class="font-medium">${keyFn(item)}</p>`;
+                                if (linkFn) {
+                                    itemDiv.innerHTML += `<a href="${linkFn(item)}" target="_blank" class="text-blue-500 hover:underline text-sm">Link</a>`;
+                                }
+                                searchResultsContent.appendChild(itemDiv);
+                            });
+                        }
+                    };
+
+                    renderSection("Projects", results.projects, item => item.title, item => item.links.github);
+                    renderSection("Education", results.education, item => `${item.degree} at ${item.university}`);
+                    renderSection("Work", results.work, item => `${item.position} at ${item.company}`);
+
+                    if (searchResultsContent.innerHTML === '') {
+                        searchResultsContent.innerHTML = `<p class="text-gray-500">No results found for "${query}".</p>`;
+                    }
+
+                } catch (error) {
+                    console.error("Error during search:", error);
+                    alert("An error occurred during search. Please try again.");
+                }
+            });
+
+            // Initial fetch
+            fetchProfile();
+
+        });
+
+        // Simple alert replacement
+        function alert(message) {
+            const existingAlert = document.getElementById('customAlert');
+            if (existingAlert) {
+                existingAlert.remove();
+            }
+
+            const alertBox = document.createElement('div');
+            alertBox.id = 'customAlert';
+            alertBox.className = 'fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-red-500 text-white p-4 rounded-lg shadow-xl z-50';
+            alertBox.textContent = message;
+
+            document.body.appendChild(alertBox);
+
+            setTimeout(() => {
+                alertBox.remove();
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
