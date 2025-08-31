@@ -1,0 +1,16 @@
+# Python-specific files
+__pycache__/
+*.pyc
+
+# Virtual environment folder
+venv/
+.venv/
+
+# Database file
+backend/database.db
+
+# macOS files
+.DS_Store
+
+# IDE-specific files (e.g., VS Code)
+.vscode/
